@@ -1,0 +1,13 @@
+.DS_Store
+.idea/
+.vscode/
+
+server/bin/
+server/coverage.out
+server/data/
+
+web/node_modules/
+web/dist/
+web/coverage/
+web/playwright-report/
+web/test-results/
