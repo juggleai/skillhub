@@ -14,13 +14,19 @@ import (
 type accountHandler struct {
 	authService    *auth.Service
 	accountService *account.Service
+	profilePolicy  account.ProfilePolicy
 }
 
-func registerAccountRoutes(router chi.Router, authService *auth.Service, accountService *account.Service) {
+func registerAccountRoutes(router chi.Router, authService *auth.Service, accountService *account.Service, profilePolicy account.ProfilePolicy) {
 	if authService == nil || accountService == nil {
 		return
 	}
-	h := accountHandler{authService: authService, accountService: accountService}
+	h := accountHandler{authService: authService, accountService: accountService, profilePolicy: profilePolicy}
+	router.Get("/api/v1/user/profile", h.getProfile)
+	router.Patch("/api/v1/user/profile", h.updateProfile)
+	router.Get("/api/v1/admin/profile-reviews", h.listProfileReviews)
+	router.Post("/api/v1/admin/profile-reviews/{id}/approve", h.decideProfileReview(true))
+	router.Post("/api/v1/admin/profile-reviews/{id}/reject", h.decideProfileReview(false))
 	router.Post("/api/v1/auth/local/password-reset/request", h.requestPasswordReset)
 	router.Post("/api/v1/auth/local/password-reset/confirm", h.confirmPasswordReset)
 	router.Post("/api/v1/account/merge/initiate", h.initiateMerge)
@@ -200,6 +206,87 @@ func (h accountHandler) adminPasswordReset(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	WriteSuccess(w, r, http.StatusOK, "account.password_reset_requested", nil)
+}
+
+func (h accountHandler) getProfile(w http.ResponseWriter, r *http.Request) {
+	user, ok := currentSessionUser(w, r, h.authService, false)
+	if !ok {
+		return
+	}
+	profile, err := h.accountService.GetProfile(r.Context(), user.ID, h.profilePolicy)
+	if err != nil {
+		writeAccountError(w, r, err)
+		return
+	}
+	WriteSuccess(w, r, http.StatusOK, "account.profile", profile)
+}
+
+func (h accountHandler) updateProfile(w http.ResponseWriter, r *http.Request) {
+	user, ok := currentSessionUser(w, r, h.authService, true)
+	if !ok {
+		return
+	}
+	// TIPS: 用 map 解码而非固定结构体，未在策略中声明的字段会在服务层被拒绝，
+	// 避免新增字段时前后端各改一处却漏掉校验。
+	var request map[string]string
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	result, err := h.accountService.UpdateProfile(r.Context(), user.ID, request, h.profilePolicy, RequestID(r.Context()))
+	if err != nil {
+		writeAccountError(w, r, err)
+		return
+	}
+	WriteSuccess(w, r, http.StatusOK, "account.profile_updated", result)
+}
+
+func (h accountHandler) listProfileReviews(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.adminUser(w, r, false); !ok {
+		return
+	}
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	size, err := strconv.Atoi(r.URL.Query().Get("size"))
+	if err != nil || size <= 0 {
+		size = 20
+	}
+	result, listErr := h.accountService.ListProfileReviews(r.Context(),
+		r.URL.Query().Get("status"), page, size, r.URL.Query().Get("sortDirection"))
+	if listErr != nil {
+		writeAccountError(w, r, listErr)
+		return
+	}
+	WriteSuccess(w, r, http.StatusOK, "account.profile_reviews", result)
+}
+
+func (h accountHandler) decideProfileReview(approve bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		actor, ok := h.adminUser(w, r, true)
+		if !ok {
+			return
+		}
+		id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+		if err != nil {
+			WriteError(w, r, http.StatusBadRequest, "account.invalid")
+			return
+		}
+		requestID := RequestID(r.Context())
+		if approve {
+			err = h.accountService.ApproveProfileReview(r.Context(), actor.ID, id, requestID)
+		} else {
+			var body struct {
+				Comment string `json:"comment"`
+			}
+			if !decodeJSON(w, r, &body) {
+				return
+			}
+			err = h.accountService.RejectProfileReview(r.Context(), actor.ID, id, body.Comment, requestID)
+		}
+		if err != nil {
+			writeAccountError(w, r, err)
+			return
+		}
+		WriteSuccess(w, r, http.StatusOK, "account.profile_reviewed", map[string]any{"id": id, "approved": approve})
+	}
 }
 
 func (h accountHandler) adminUser(w http.ResponseWriter, r *http.Request, csrf bool) (auth.User, bool) {

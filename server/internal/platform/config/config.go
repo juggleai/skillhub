@@ -30,7 +30,25 @@ type Config struct {
 	SessionTTL         time.Duration
 	CORSAllowedOrigins []string
 	SecureCookies      bool
+	ProfileFieldPolicy ProfileFieldPolicy
 }
+
+// ProfileFieldPolicy 描述用户资料各字段的编辑与审核策略。
+type ProfileFieldPolicy struct {
+	// HumanReviewEnabled 为人工审核总开关，关闭时所有可编辑字段立即生效。
+	HumanReviewEnabled bool
+	// Fields 为字段名到策略的映射，顺序由 ProfileFieldOrder 固定。
+	Fields map[string]ProfileFieldRule
+}
+
+// ProfileFieldRule 描述单个资料字段是否可编辑、是否需要人工审核。
+type ProfileFieldRule struct {
+	Editable       bool `json:"editable"`
+	RequiresReview bool `json:"requiresReview"`
+}
+
+// ProfileFieldOrder 固定资料字段的下发顺序，保证前端渲染顺序稳定。
+var ProfileFieldOrder = []string{"displayName", "email"}
 
 // Load 从环境变量加载并校验运行配置。
 func Load() (Config, error) {
@@ -59,6 +77,19 @@ func Load() (Config, error) {
 	}
 	if cfg.SecureCookies, err = boolEnv("SKILLHUB_SECURE_COOKIES", false); err != nil {
 		return Config{}, err
+	}
+	humanReview, err := boolEnv("SKILLHUB_PROFILE_HUMAN_REVIEW_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	// TIPS: displayName 的 requiresReview 绑定总开关；email 恒为只读，不随开关变化。
+	// 默认关闭人工审核，与源 Java 项目默认值相反，升级对齐时必须显式设置该环境变量。
+	cfg.ProfileFieldPolicy = ProfileFieldPolicy{
+		HumanReviewEnabled: humanReview,
+		Fields: map[string]ProfileFieldRule{
+			"displayName": {Editable: true, RequiresReview: humanReview},
+			"email":       {Editable: false, RequiresReview: false},
+		},
 	}
 
 	if strings.TrimSpace(cfg.HTTPAddr) == "" {

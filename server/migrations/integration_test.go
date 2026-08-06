@@ -28,12 +28,24 @@ func TestRunAgainstPostgreSQL(t *testing.T) {
 		t.Fatalf("second Run() error = %v", err)
 	}
 
+	// TIPS: 期望值从内嵌迁移文件推导而非硬编码，新增迁移不会误伤该用例；
+	// 断言的是"全部迁移都被应用且重复 Run 不重复记录"。
+	entries, err := files.ReadDir(".")
+	if err != nil {
+		t.Fatalf("read embedded migrations: %v", err)
+	}
+	expected := 0
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") {
+			expected++
+		}
+	}
 	var migrationCount int
 	if err := pool.QueryRow(ctx, "SELECT COUNT(*) FROM schema_migration").Scan(&migrationCount); err != nil {
 		t.Fatalf("query migration count: %v", err)
 	}
-	if migrationCount != 4 {
-		t.Fatalf("migration count = %d, want 4", migrationCount)
+	if migrationCount != expected {
+		t.Fatalf("migration count = %d, want %d", migrationCount, expected)
 	}
 
 	var scannerTable *string

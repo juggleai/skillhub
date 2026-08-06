@@ -76,7 +76,10 @@ func NewHandler(cfg config.Config, logger *slog.Logger, services Services, check
 	router.Get("/api/v1/auth/methods", authMethodsHandler(cfg.SecureCookies))
 	registerAuthRoutes(router, services.Auth, cfg.SecureCookies)
 	registerTokenRoutes(router, services.Auth, services.Token)
-	registerAccountRoutes(router, services.Auth, services.Account)
+	registerAccountRoutes(router, services.Auth, services.Account, account.ProfilePolicy{
+		Fields: profileFieldRules(cfg.ProfileFieldPolicy),
+		Order:  config.ProfileFieldOrder,
+	})
 	registerNamespaceRoutes(router, services.Auth, services.Namespace)
 	registerSkillRoutes(router, services.Auth, services.Skill)
 	registerGovernanceRoutes(router, services.Auth, services.Governance, services.Skill)
@@ -143,6 +146,16 @@ func authMethodsHandler(secureCookies bool) http.HandlerFunc {
 func securityAuditsHandler(w http.ResponseWriter, r *http.Request) {
 	// TIPS: 目标系统未执行 scanner，空集合用于保持 Web 契约，不能伪造 SAFE 审计结果。
 	WriteSuccess(w, r, http.StatusOK, "security.audits", []any{})
+}
+
+// profileFieldRules 把配置层的资料字段策略转换为 account 领域使用的形态，
+// 避免领域包反向依赖 config 包。
+func profileFieldRules(policy config.ProfileFieldPolicy) map[string]account.ProfileFieldRule {
+	rules := make(map[string]account.ProfileFieldRule, len(policy.Fields))
+	for field, rule := range policy.Fields {
+		rules[field] = account.ProfileFieldRule{Editable: rule.Editable, RequiresReview: rule.RequiresReview}
+	}
+	return rules
 }
 
 func ensureCSRFCookie(w http.ResponseWriter, r *http.Request, secure bool) {
