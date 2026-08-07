@@ -104,16 +104,6 @@ function createPackageFilePreviewNode(file: SkillFile): FileTreeNode {
   }
 }
 
-function getPromotionConflictKey(error: ApiError): 'promotion.duplicate_pending' | 'promotion.already_promoted' | null {
-  if (error.serverMessageKey === 'promotion.duplicate_pending') {
-    return 'promotion.duplicate_pending'
-  }
-  if (error.serverMessageKey === 'promotion.already_promoted') {
-    return 'promotion.already_promoted'
-  }
-  return null
-}
-
 export function SkillDetailPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -712,13 +702,27 @@ export function SkillDetailPage() {
       setPromotionConfirmOpen(false)
     } catch (error) {
       if (error instanceof ApiError) {
-        const conflictKey = getPromotionConflictKey(error)
-        if (conflictKey === 'promotion.duplicate_pending') {
-          toast.error(t('skillDetail.promotionDuplicateTitle'), t('skillDetail.promotionDuplicateDescription'))
+        // TIPS: 优先用服务端返回的 details（精确中文原因）判断和展示，
+        // serverMessageKey 作为旧契约兼容兜底。
+        const detail = error.serverDetails || ''
+        if (error.status === 409
+          && (detail.includes('待审批') || error.serverMessageKey === 'promotion.duplicate_pending')) {
+          toast.error(
+            t('skillDetail.promotionDuplicateTitle'),
+            detail || t('skillDetail.promotionDuplicateDescription'),
+          )
           return
         }
-        if (conflictKey === 'promotion.already_promoted') {
-          toast.error(t('skillDetail.promotionAlreadyPromotedTitle'), t('skillDetail.promotionAlreadyPromotedDescription'))
+        if (error.status === 409
+          && (detail.includes('已提升') || error.serverMessageKey === 'promotion.already_promoted')) {
+          toast.error(
+            t('skillDetail.promotionAlreadyPromotedTitle'),
+            detail || t('skillDetail.promotionAlreadyPromotedDescription'),
+          )
+          return
+        }
+        if (error.status === 409) {
+          toast.error(t('skillDetail.promotionErrorTitle'), detail || error.serverMessage || '')
           return
         }
       }

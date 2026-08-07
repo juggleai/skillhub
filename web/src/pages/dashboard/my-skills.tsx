@@ -30,16 +30,6 @@ const ALL_NAMESPACES_VALUE = '__all_namespaces__'
  * It combines lifecycle display, archive and unarchive actions, review withdrawal, and promotion
  * submission into one management surface.
  */
-function getPromotionConflictKey(error: ApiError): 'promotion.duplicate_pending' | 'promotion.already_promoted' | null {
-  if (error.serverMessageKey === 'promotion.duplicate_pending') {
-    return 'promotion.duplicate_pending'
-  }
-  if (error.serverMessageKey === 'promotion.already_promoted') {
-    return 'promotion.already_promoted'
-  }
-  return null
-}
-
 export function MySkillsPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -243,13 +233,28 @@ export function MySkillsPage() {
       setPromotionTarget(null)
     } catch (error) {
       if (error instanceof ApiError) {
-        const conflictKey = getPromotionConflictKey(error)
-        if (conflictKey === 'promotion.duplicate_pending') {
-          toast.error(t('mySkills.promotionDuplicateTitle'), t('mySkills.promotionDuplicateDescription'))
+        // TIPS: 服务端现在通过 details 字段给出精确冲突原因（中文），
+        // 优先用它判断和展示；serverMessageKey 作为旧契约的兼容兜底。
+        const detail = error.serverDetails || ''
+        if (error.status === 409
+          && (detail.includes('待审批') || error.serverMessageKey === 'promotion.duplicate_pending')) {
+          toast.error(
+            t('mySkills.promotionDuplicateTitle'),
+            detail || t('mySkills.promotionDuplicateDescription'),
+          )
           return
         }
-        if (conflictKey === 'promotion.already_promoted') {
-          toast.error(t('mySkills.promotionAlreadyPromotedTitle'), t('mySkills.promotionAlreadyPromotedDescription'))
+        if (error.status === 409
+          && (detail.includes('已提升') || error.serverMessageKey === 'promotion.already_promoted')) {
+          toast.error(
+            t('mySkills.promotionAlreadyPromotedTitle'),
+            detail || t('mySkills.promotionAlreadyPromotedDescription'),
+          )
+          return
+        }
+        // 其他 409 冲突：展示服务端返回的精确原因，而非笼统的"治理任务状态冲突"。
+        if (error.status === 409) {
+          toast.error(t('mySkills.promotionErrorTitle'), detail || error.serverMessage || '')
           return
         }
       }

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/juggle/skillhub/server/internal/storage"
 )
@@ -283,11 +284,43 @@ func (s *Service) OpenReviewFile(ctx context.Context, userID string, id int64, f
 	return stream, contentType, err
 }
 
+// ErrPromotionDuplicatePending 表示该版本已有一条待审批的提升申请。
+// 作为 ErrConflict 的子类：调用方既能 errors.Is(err, ErrConflict) 判冲突，
+// 也能 errors.Is(err, ErrPromotionDuplicatePending) 拿到精确原因用于用户提示。
+var ErrPromotionDuplicatePending = fmt.Errorf("%w: 该版本已有待审批的提升申请", ErrConflict)
+
+// ErrPromotionAlreadyPromoted 表示该版本已成功提升到目标空间，无需重复申请。
+var ErrPromotionAlreadyPromoted = fmt.Errorf("%w: 该版本已提升到目标空间", ErrConflict)
+
 // SubmitPromotion 创建团队技能到目标空间的提升请求。
+//
+// TIPS: 冲突原因细分。之前任何 DB 错误一律 ErrConflict(409)，前端无法区分
+// 「已有一条 PENDING」与「已提升过」，导致用户反复点击只能看到笼统的"治理任务状态冲突"。
+// 现在先查现有状态做精确预判，再执行 INSERT；INSERT 撞唯一索引时也回退到精确错误。
 func (s *Service) SubmitPromotion(ctx context.Context, userID string, sourceSkillID, sourceVersionID, targetNamespaceID int64) error {
+	// 1. 精确冲突预检：该版本是否已有提升申请（PENDING 或已 APPROVED）。
+	var existingStatus, existingTargetNS string
+	_ = s.pool.QueryRow(ctx,
+		`SELECT p.status, tn.slug FROM promotion_request p
+		 JOIN namespace tn ON tn.id=p.target_namespace_id
+		 WHERE p.source_version_id=$1 ORDER BY (p.status='PENDING') DESC, p.submitted_at DESC LIMIT 1`,
+		sourceVersionID).Scan(&existingStatus, &existingTargetNS)
+	if existingStatus == "PENDING" {
+		return ErrPromotionDuplicatePending
+	}
+	if existingStatus == "APPROVED" {
+		return fmt.Errorf("%w: 该版本已提升到 %s", ErrPromotionAlreadyPromoted, existingTargetNS)
+	}
+
+	// 2. 执行 INSERT。所有权/状态校验仍交给 SQL 的 WHERE 子句。
 	command, err := s.pool.Exec(ctx, `INSERT INTO promotion_request(source_skill_id,source_version_id,target_namespace_id,submitted_by) SELECT s.id,v.id,$3,$4 FROM skill s JOIN skill_version v ON v.skill_id=s.id WHERE s.id=$1 AND v.id=$2 AND s.owner_id=$4 AND v.status='PUBLISHED'`, sourceSkillID, sourceVersionID, targetNamespaceID, userID)
 	if err != nil {
-		return ErrConflict
+		// 撞唯一索引 uq_promotion_request_pending（并发下预检后另一个请求先插入）。
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return ErrPromotionDuplicatePending
+		}
+		return fmt.Errorf("%w: %v", ErrConflict, err)
 	}
 	if command.RowsAffected() != 1 {
 		return ErrForbidden
@@ -544,9 +577,9 @@ func (s *Service) ListInbox(ctx context.Context, itemType string, page, size int
 		itemType = "ALL"
 	}
 	query := `WITH inbox AS (
-SELECT 'REVIEW' type,r.id,'Review '||n.slug||'/'||s.slug title,v.version subtitle,r.submitted_at ts,n.slug namespace,s.slug skill_slug FROM review_task r JOIN skill_version v ON v.id=r.skill_version_id JOIN skill s ON s.id=v.skill_id JOIN namespace n ON n.id=s.namespace_id WHERE r.status='PENDING'
-UNION ALL SELECT 'PROMOTION',p.id,'Promote '||n.slug||'/'||s.slug,v.version,p.submitted_at,n.slug,s.slug FROM promotion_request p JOIN skill s ON s.id=p.source_skill_id JOIN skill_version v ON v.id=p.source_version_id JOIN namespace n ON n.id=s.namespace_id WHERE p.status='PENDING'
-UNION ALL SELECT 'REPORT',r.id,'Report '||n.slug||'/'||s.slug,r.reason,r.created_at,n.slug,s.slug FROM skill_report r JOIN skill s ON s.id=r.skill_id JOIN namespace n ON n.id=s.namespace_id WHERE r.status='PENDING')`
+SELECT 'REVIEW' AS type,r.id,'Review '||n.slug||'/'||s.slug AS title,v.version AS subtitle,r.submitted_at AS ts,n.slug AS namespace,s.slug AS skill_slug FROM review_task r JOIN skill_version v ON v.id=r.skill_version_id JOIN skill s ON s.id=v.skill_id JOIN namespace n ON n.id=s.namespace_id WHERE r.status='PENDING'
+UNION ALL SELECT 'PROMOTION' AS type,p.id,'Promote '||n.slug||'/'||s.slug AS title,v.version AS subtitle,p.submitted_at AS ts,n.slug AS namespace,s.slug AS skill_slug FROM promotion_request p JOIN skill s ON s.id=p.source_skill_id JOIN skill_version v ON v.id=p.source_version_id JOIN namespace n ON n.id=s.namespace_id WHERE p.status='PENDING'
+UNION ALL SELECT 'REPORT' AS type,r.id,'Report '||n.slug||'/'||s.slug AS title,r.reason AS subtitle,r.created_at AS ts,n.slug AS namespace,s.slug AS skill_slug FROM skill_report r JOIN skill s ON s.id=r.skill_id JOIN namespace n ON n.id=s.namespace_id WHERE r.status='PENDING')`
 	where := ` WHERE ($1='ALL' OR type=$1)`
 	var total int64
 	if err := s.pool.QueryRow(ctx, query+` SELECT count(*) FROM inbox`+where, itemType).Scan(&total); err != nil {

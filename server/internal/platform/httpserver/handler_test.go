@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/juggle/skillhub/server/internal/platform/config"
+	"github.com/juggle/skillhub/server/internal/governance"
 	"github.com/juggle/skillhub/server/internal/skill"
 )
 
@@ -159,5 +160,27 @@ func TestWriteSkillErrorSurfacesInvalidPackageDetail(t *testing.T) {
 	_ = json.NewDecoder(success.Body).Decode(&ok)
 	if ok.Details != "" {
 		t.Fatalf("success response should have empty details, got %q", ok.Details)
+	}
+}
+
+// TestWriteGovernanceErrorSurfacesPromotionConflict 验证提升申请冲突时，
+// 统一错误响应通过 details 字段携带精确原因（"该版本已有待审批的提升申请"），
+// 而不是笼统的"治理任务状态冲突"，让前端能给出可操作的提示。
+func TestWriteGovernanceErrorSurfacesPromotionConflict(t *testing.T) {
+	request := httptest.NewRequest(http.MethodPost, "/api/web/promotions", nil)
+	request.Header.Set("Accept-Language", "zh-CN")
+	recorder := httptest.NewRecorder()
+
+	writeGovernanceError(recorder, request, governance.ErrPromotionDuplicatePending)
+
+	if recorder.Code != http.StatusConflict {
+		t.Fatalf("status = %d, want 409", recorder.Code)
+	}
+	var resp Envelope
+	if err := json.NewDecoder(recorder.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !strings.Contains(resp.Details, "待审批") {
+		t.Fatalf("details=%q should mention 待审批", resp.Details)
 	}
 }

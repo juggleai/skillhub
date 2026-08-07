@@ -3,9 +3,11 @@ package httpserver
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/juggle/skillhub/server/internal/auth"
@@ -596,14 +598,53 @@ func governanceID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 func writeGovernanceError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, governance.ErrInvalidInput):
-		WriteError(w, r, http.StatusBadRequest, "governance.invalid")
+		WriteErrorDetail(w, r, http.StatusBadRequest, "governance.invalid", governanceErrorMessage(err))
 	case errors.Is(err, governance.ErrNotFound):
 		WriteError(w, r, http.StatusNotFound, "governance.not_found")
 	case errors.Is(err, governance.ErrForbidden):
 		WriteError(w, r, http.StatusForbidden, "auth.forbidden")
 	case errors.Is(err, governance.ErrConflict):
-		WriteError(w, r, http.StatusConflict, "governance.conflict")
+		// TIPS: ErrConflict 含多个子类（如提升申请的"重复 PENDING"/"已提升过"），
+		// 把 err.Error() 剥掉哨兵前缀后的具体原因透传给前端，避免笼统的"治理任务状态冲突"。
+		WriteErrorDetail(w, r, http.StatusConflict, "governance.conflict", governanceErrorMessage(err))
 	default:
+		// TIPS: 兜底 500 必须记 ERROR 日志（含 requestId），否则会出现像 ListInbox 那样
+		// "请求完成 INFO 正常打、但真正的 SQL 错误完全静默"的难排查场景。
+		slog.Error("治理接口发生未分类错误",
+			"requestId", RequestID(r.Context()),
+			"method", r.Method,
+			"path", r.URL.Path,
+			"error", err.Error(),
+		)
 		WriteError(w, r, http.StatusInternalServerError, "internal_error")
 	}
+}
+
+// governanceErrorMessage 从 governance 包的错误中剥掉哨兵前缀，
+// 提取面向用户的具体原因（如"该版本已有待审批的提升申请"）。
+// 若 err 未携带额外信息则返回空串，由 WriteErrorDetail 当作无 details 处理。
+//
+// TIPS: 子类哨兵必须先于父类哨兵检查。例如 ErrPromotionDuplicatePending
+// 的 Error() 是 "治理状态冲突: 该版本已有待审批的提升申请"，若先匹配 ErrConflict
+// ("治理状态冲突") 会落入"无附加信息"分支返回空，把精确原因吞掉。
+func governanceErrorMessage(err error) string {
+	if err == nil {
+		return ""
+	}
+	// 顺序敏感：子类在前，父类（ErrConflict/ErrInvalidInput）在后。
+	sentinels := []error{
+		governance.ErrPromotionDuplicatePending,
+		governance.ErrPromotionAlreadyPromoted,
+		governance.ErrConflict,
+		governance.ErrInvalidInput,
+	}
+	msg := err.Error()
+	for _, sent := range sentinels {
+		prefix := sent.Error() + ": "
+		if after, ok := strings.CutPrefix(msg, prefix); ok {
+			return after
+		}
+	}
+	// err 恰好等于某个哨兵（无附加信息），返回空让前端走 i18n 兜底。
+	return ""
 }
