@@ -24,11 +24,13 @@ vi.mock('@/shared/lib/api-error', () => ({
     status: number
     serverMessage?: string
     serverMessageKey?: string
-    constructor(message: string, status: number, serverMessage?: string, serverMessageKey?: string) {
+    serverDetails?: string
+    constructor(message: string, status: number, serverMessage?: string, serverMessageKey?: string, serverDetails?: string) {
       super(message)
       this.status = status
       this.serverMessage = serverMessage
       this.serverMessageKey = serverMessageKey
+      this.serverDetails = serverDetails
     }
   },
   handleApiError: vi.fn(),

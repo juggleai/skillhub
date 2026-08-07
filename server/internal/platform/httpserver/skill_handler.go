@@ -629,7 +629,10 @@ func (h skillHandler) socialStatus(w http.ResponseWriter, r *http.Request, table
 func writeSkillError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, skill.ErrInvalidPackage):
-		WriteError(w, r, http.StatusBadRequest, "skill.invalid")
+		// TIPS: 把 ParseSkillMD/ExtractZip 产出的精确原因透传给客户端，
+		// 让前端能直接告诉用户「version 字段缺失 / version 不是 semver」，
+		// 而不是笼统的「技能包或请求参数无效」。
+		WriteErrorDetail(w, r, http.StatusBadRequest, "skill.invalid", skill.InvalidPackageDetail(err))
 	case errors.Is(err, skill.ErrNotFound):
 		WriteError(w, r, http.StatusNotFound, "skill.not_found")
 	case errors.Is(err, skill.ErrForbidden):

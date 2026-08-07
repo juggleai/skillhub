@@ -17,11 +17,13 @@ export class ApiError extends Error {
     public status: number,
     public serverMessage?: string,
     public serverMessageKey?: string,
+    public serverDetails?: string,
   ) {
     super(resolveLocalizedMessage(message) || message)
     this.name = 'ApiError'
     this.serverMessage = resolveLocalizedMessage(serverMessage) || serverMessage
     this.serverMessageKey = serverMessageKey
+    this.serverDetails = serverDetails
   }
 }
 

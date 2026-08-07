@@ -170,6 +170,7 @@ type ApiEnvelope<T> = {
   code: number
   msg: string
   data: T
+  details?: string
   timestamp: string
   requestId: string
 }
@@ -236,7 +237,7 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
   }
 
   if (!response.ok || json.code !== 0) {
-    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg)
+    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg, json.details)
   }
 
   return json.data
@@ -840,9 +841,9 @@ export const tokenApi = {
       return
     }
 
-    const envelope = (error && isApiEnvelope<void>(error) ? error : null) as { msg?: string } | null
+    const envelope = (error && isApiEnvelope<void>(error) ? error : null) as { msg?: string, details?: string } | null
     if (!response.ok || error) {
-      throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg, envelope?.msg)
+      throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg, envelope?.msg, envelope?.details)
     }
   },
 }

@@ -132,7 +132,12 @@ export function PublishPage() {
         return
       }
 
-      toast.error(t('publish.error'), error instanceof Error ? error.message : '')
+      // 优先展示服务端给出的精确原因（如「version 字段缺失 / 不是合法 semver」），
+      // 其次回退到 serverMessage / message。
+      const detail = error instanceof ApiError
+        ? (error.serverDetails || error.serverMessage || error.message)
+        : (error instanceof Error ? error.message : '')
+      toast.error(t('publish.error'), detail)
     }
   }
 

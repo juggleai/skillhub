@@ -157,10 +157,33 @@ func ParseSkillMD(content []byte) (Metadata, error) {
 			version = stringField(nested, "version")
 		}
 	}
-	if name == "" || description == "" || version == "" || !semverPattern.MatchString(version) {
-		return Metadata{}, fmt.Errorf("%w: required metadata or semver", ErrInvalidPackage)
+	// TIPS: 逐字段校验并产出可精确提示的原因。
+	// 之前 name/description/version 合并为一条 "required metadata or semver"，
+	// 客户端无法区分到底是缺字段还是 version 不合法，排查成本高。
+	if name == "" {
+		return Metadata{}, fmt.Errorf("%w: missing required field \"name\" in SKILL.md frontmatter", ErrInvalidPackage)
+	}
+	if description == "" {
+		return Metadata{}, fmt.Errorf("%w: missing required field \"description\" in SKILL.md frontmatter", ErrInvalidPackage)
+	}
+	if version == "" {
+		return Metadata{}, fmt.Errorf("%w: missing required field \"version\" in SKILL.md frontmatter (expected semver, e.g. 1.0.0)", ErrInvalidPackage)
+	}
+	if !semverPattern.MatchString(version) {
+		return Metadata{}, fmt.Errorf("%w: invalid \"version\" %q in SKILL.md: expected semver such as 1.0.0", ErrInvalidPackage, version)
 	}
 	return Metadata{Name: name, Description: description, Version: version, Body: body, Frontmatter: frontmatter}, nil
+}
+
+// InvalidPackageDetail 从 ErrInvalidPackage 包装的错误中提取面向用户的精确原因。
+// 返回值已剥离 "技能包无效: " 前缀；若 err 不属于该类别则返回空串。
+// 用于 HTTP 错误响应的 details 字段，让客户端能展示具体是哪个字段/哪条规则未通过。
+func InvalidPackageDetail(err error) string {
+	if err == nil || !errors.Is(err, ErrInvalidPackage) {
+		return ""
+	}
+	prefix := ErrInvalidPackage.Error() + ": "
+	return strings.TrimPrefix(err.Error(), prefix)
 }
 
 // Slugify 将技能名称转换为稳定的 URL slug。

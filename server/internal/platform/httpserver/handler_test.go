@@ -2,14 +2,17 @@ package httpserver
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/juggle/skillhub/server/internal/platform/config"
+	"github.com/juggle/skillhub/server/internal/skill"
 )
 
 func newTestHandler() http.Handler {
@@ -122,5 +125,39 @@ func TestCSRFAcceptsMatchingDoubleSubmit(t *testing.T) {
 
 	if response.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204", response.Code)
+	}
+}
+
+// TestWriteSkillErrorSurfacesInvalidPackageDetail 验证技能包校验失败时，
+// 统一错误响应会通过 details 字段携带精确原因（例如 version 缺失/非 semver），
+// 让前端能直接展示「version 字段缺失」而非笼统的「技能包或请求参数无效」。
+func TestWriteSkillErrorSurfacesInvalidPackageDetail(t *testing.T) {
+	err := fmt.Errorf("%w: missing required field \"version\" in SKILL.md frontmatter (expected semver, e.g. 1.0.0)", skill.ErrInvalidPackage)
+
+	request := httptest.NewRequest(http.MethodPost, "/api/web/skills/user-1/publish", nil)
+	request.Header.Set("Accept-Language", "zh-CN")
+	recorder := httptest.NewRecorder()
+	writeSkillError(recorder, request, err)
+
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400", recorder.Code)
+	}
+	var resp Envelope
+	if err := json.NewDecoder(recorder.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.Details == "" {
+		t.Fatalf("expected non-empty details, got %#v", resp)
+	}
+	if !strings.Contains(resp.Details, "version") {
+		t.Fatalf("details=%q should mention version", resp.Details)
+	}
+	// 成功路径的 details 应为空（omitempty 不输出该字段），保证结构兼容。
+	success := httptest.NewRecorder()
+	WriteSuccess(success, request, http.StatusOK, "success", nil)
+	var ok Envelope
+	_ = json.NewDecoder(success.Body).Decode(&ok)
+	if ok.Details != "" {
+		t.Fatalf("success response should have empty details, got %q", ok.Details)
 	}
 }
