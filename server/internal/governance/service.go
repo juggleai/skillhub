@@ -313,7 +313,16 @@ func (s *Service) SubmitPromotion(ctx context.Context, userID string, sourceSkil
 	}
 
 	// 2. 执行 INSERT。所有权/状态校验仍交给 SQL 的 WHERE 子句。
-	command, err := s.pool.Exec(ctx, `INSERT INTO promotion_request(source_skill_id,source_version_id,target_namespace_id,submitted_by) SELECT s.id,v.id,$3,$4 FROM skill s JOIN skill_version v ON v.skill_id=s.id WHERE s.id=$1 AND v.id=$2 AND s.owner_id=$4 AND v.status='PUBLISHED'`, sourceSkillID, sourceVersionID, targetNamespaceID, userID)
+	// TIPS: 所有占位符必须显式 cast，否则 PG13 会报 42P08 "inconsistent types deduced
+	// for parameter"。根因：$4 同时出现在 SELECT(插入 varchar 列) 和 WHERE(与 varchar 列比较)
+	// 两个上下文，pgx 把同一个占位符当成一个 bind 参数，跨上下文统一推断类型失败。
+	// 加 ::bigint / ::varchar 后类型确定，PG13/17 均可。PG17 容忍了这种推导，本地复现不出。
+	command, err := s.pool.Exec(ctx,
+		`INSERT INTO promotion_request(source_skill_id,source_version_id,target_namespace_id,submitted_by)
+		 SELECT s.id, v.id, $3::bigint, $4::varchar
+		 FROM skill s JOIN skill_version v ON v.skill_id=s.id
+		 WHERE s.id=$1::bigint AND v.id=$2::bigint AND s.owner_id=$4::varchar AND v.status='PUBLISHED'`,
+		sourceSkillID, sourceVersionID, targetNamespaceID, userID)
 	if err != nil {
 		// 撞唯一索引 uq_promotion_request_pending（并发下预检后另一个请求先插入）。
 		var pgErr *pgconn.PgError
