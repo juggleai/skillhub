@@ -91,7 +91,8 @@ export function Layout() {
 
       {/* Header */}
       <header className={getAppHeaderClassName(isHeaderElevated)} style={{ borderColor: 'hsl(var(--border))' }}>
-        <Link to="/" className="text-xl font-semibold tracking-tight text-brand-gradient">
+        <Link to="/" className="flex items-center gap-2 text-xl font-semibold tracking-tight text-brand-gradient">
+          <img src="/skill-logo.png" alt="SkillHub Logo" className="w-8 h-8 object-contain" />
           Juggle SkillHub
         </Link>
 
@@ -156,9 +157,7 @@ export function Layout() {
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-10 md:gap-12">
             <div className="flex-shrink-0">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-9 h-9 rounded-lg flex items-center justify-center text-white text-sm font-bold shadow-sm bg-brand-gradient">
-                  S
-                </div>
+                <img src="/skill-logo.png" alt="SkillHub Logo" className="w-9 h-9 object-contain" />
                 <span className="text-lg font-bold text-brand-gradient">Juggle SkillHub</span>
               </div>
               <p className="text-sm max-w-xs" style={{ color: 'hsl(var(--text-secondary))' }}>
