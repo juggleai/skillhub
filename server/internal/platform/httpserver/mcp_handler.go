@@ -36,6 +36,7 @@ func registerMCPRoutes(router chi.Router, authService *auth.Service, service *mc
 	}
 	router.Post("/api/v1/admin/mcp/seed", h.seed)
 	router.Post("/api/v1/admin/mcp/sync", h.sync)
+	router.Post("/api/v1/admin/mcp/import", h.importBatch)
 	router.Put("/api/v1/admin/mcp/servers/{name}/curation", h.setCuration)
 }
 
@@ -140,6 +141,125 @@ func (h mcpHandler) sync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteSuccess(w, r, http.StatusOK, "mcp.synced", result)
+}
+
+// mcpImportEntry 是批量导入请求中的单条 MCP 条目。
+type mcpImportEntry struct {
+	Name        string             `json:"name"`
+	Title       string             `json:"title"`
+	Description string             `json:"description"`
+	Version     string             `json:"version"`
+	WebsiteURL  string             `json:"websiteUrl"`
+	Repository  *mcp.SourceRepository `json:"repository"`
+	Remotes     []mcp.Remote       `json:"remotes"`
+	Tools       []mcpImportTool    `json:"tools"`
+}
+
+// mcpImportTool 是导入条目中的单个工具。
+type mcpImportTool struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// mcpImportRequest 是批量导入请求体。
+type mcpImportRequest struct {
+	SourceSlug string            `json:"sourceSlug"`
+	SourceName string            `json:"sourceName"`
+	SourceBase string            `json:"sourceBaseUrl"`
+	Curation   string            `json:"curation"`
+	Servers    []mcpImportEntry  `json:"servers"`
+}
+
+// importBatch 批量导入 MCP 条目。
+//
+// TIPS：请求体最大 32MB，可容纳约 300 个带工具清单的条目。
+// 单条失败只跳过并记入 skipped，不中断整批导入。
+func (h mcpHandler) importBatch(w http.ResponseWriter, r *http.Request) {
+	if !h.requirePlatformAdmin(w, r) {
+		return
+	}
+	var request mcpImportRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32<<20)).Decode(&request); err != nil {
+		WriteError(w, r, http.StatusBadRequest, "mcp.invalid")
+		return
+	}
+	sourceSlug := strings.TrimSpace(request.SourceSlug)
+	if sourceSlug == "" {
+		sourceSlug = "manual"
+	}
+	sourceName := strings.TrimSpace(request.SourceName)
+	if sourceName == "" {
+		sourceName = "批量导入"
+	}
+	// 确保数据源存在
+	if err := h.service.EnsureSource(r.Context(), sourceSlug, sourceName, request.SourceBase, "IMPORT"); err != nil {
+		WriteErrorDetail(w, r, http.StatusInternalServerError, "mcp.import_failed", err.Error())
+		return
+	}
+
+	type importResult struct {
+		Name   string `json:"name"`
+		Status string `json:"status"`
+		Error  string `json:"error,omitempty"`
+	}
+	results := make([]importResult, 0, len(request.Servers))
+	imported := 0
+	skipped := 0
+
+	for _, entry := range request.Servers {
+		name := strings.TrimSpace(entry.Name)
+		if name == "" {
+			skipped++
+			results = append(results, importResult{Status: "skipped", Error: "empty name"})
+			continue
+		}
+		// 构造 server.json 原文
+		doc := mcp.ServerJSON{
+			Name:        name,
+			Title:       entry.Title,
+			Description: entry.Description,
+			Version:     entry.Version,
+			WebsiteURL:  entry.WebsiteURL,
+			Repository:  entry.Repository,
+			Remotes:     entry.Remotes,
+		}
+		if doc.Version == "" {
+			doc.Version = "1.0.0"
+		}
+		raw, err := json.Marshal(doc)
+		if err != nil {
+			skipped++
+			results = append(results, importResult{Name: name, Status: "skipped", Error: err.Error()})
+			continue
+		}
+		// 构造工具清单
+		tools := make([]mcp.Tool, 0, len(entry.Tools))
+		for _, t := range entry.Tools {
+			toolName := strings.TrimSpace(t.Name)
+			if toolName == "" {
+				continue
+			}
+			tools = append(tools, mcp.Tool{
+				Name:        toolName,
+				Description: t.Description,
+				ProbeSource: "IMPORT",
+			})
+		}
+		if _, err := h.service.ImportWithSource(r.Context(), sourceSlug, raw, tools, request.Curation); err != nil {
+			skipped++
+			results = append(results, importResult{Name: name, Status: "skipped", Error: err.Error()})
+			continue
+		}
+		imported++
+		results = append(results, importResult{Name: name, Status: "imported"})
+	}
+
+	WriteSuccess(w, r, http.StatusOK, "mcp.imported", map[string]any{
+		"imported": imported,
+		"skipped":  skipped,
+		"total":    len(request.Servers),
+		"results":  results,
+	})
 }
 
 type mcpCurationRequest struct {

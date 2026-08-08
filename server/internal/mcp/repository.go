@@ -438,3 +438,13 @@ func truncate(value string, limit int) string {
 	}
 	return value[:limit]
 }
+
+// EnsureSource 确保指定 slug 的数据源存在，不存在则创建。
+func (r *Repository) EnsureSource(ctx context.Context, slug, name, baseURL, kind string) error {
+	_, err := r.pool.Exec(ctx, `INSERT INTO mcp_source (slug, name, base_url, kind) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (slug) DO NOTHING`, slug, name, baseURL, kind)
+	if err != nil {
+		return fmt.Errorf("确保数据源 %s: %w", slug, err)
+	}
+	return nil
+}

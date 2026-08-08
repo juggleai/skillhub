@@ -241,6 +241,21 @@ func (s *Service) SyncLatest(ctx context.Context, limit int, curation string) (S
 // @param curation 策展状态
 // @return 写入后的服务器名称
 func (s *Service) ImportManual(ctx context.Context, raw []byte, tools []Tool, curation string) (string, error) {
+	return s.ImportWithSource(ctx, "manual", raw, tools, curation)
+}
+
+// ImportWithSource 从指定数据源录入一条 MCP。
+//
+// TIPS：与 ImportManual 逻辑完全一致，仅多一个 sourceSlug 参数，
+// 用于区分数据来源（如 smithery、manual），避免所有导入都挂在 manual 下。
+//
+// @param ctx 请求上下文
+// @param sourceSlug 数据源 slug，必须已在 mcp_source 表中存在
+// @param raw 符合 server.json 结构的原始文档
+// @param tools 可选的工具清单
+// @param curation 策展状态
+// @return 写入后的服务器名称
+func (s *Service) ImportWithSource(ctx context.Context, sourceSlug string, raw []byte, tools []Tool, curation string) (string, error) {
 	var document ServerJSON
 	if err := json.Unmarshal(raw, &document); err != nil {
 		return "", ErrInvalid
@@ -249,10 +264,21 @@ func (s *Service) ImportManual(ctx context.Context, raw []byte, tools []Tool, cu
 		return "", ErrInvalid
 	}
 	entry := RegistryEntry{Document: document, Raw: raw, Status: "active", IsLatest: true}
-	if _, err := s.persistWithTools(ctx, "manual", entry, curation, tools); err != nil {
+	if _, err := s.persistWithTools(ctx, sourceSlug, entry, curation, tools); err != nil {
 		return "", err
 	}
 	return document.Name, nil
+}
+
+// EnsureSource 确保指定 slug 的数据源存在，不存在则创建。
+//
+// @param ctx 请求上下文
+// @param slug 数据源唯一标识
+// @param name 显示名称
+// @param baseURL 上游基址
+// @param kind 来源类型：REGISTRY / MANUAL / IMPORT
+func (s *Service) EnsureSource(ctx context.Context, slug, name, baseURL, kind string) error {
+	return s.repository.EnsureSource(ctx, slug, name, baseURL, kind)
 }
 
 func (s *Service) persist(ctx context.Context, source string, entry RegistryEntry, curation string) (int64, error) {
