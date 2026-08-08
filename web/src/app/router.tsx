@@ -78,6 +78,8 @@ const RegisterPage = createLazyRouteComponent(() => import('@/pages/register'), 
 const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-password'), 'ResetPasswordPage')
 const PrivacyPolicyPage = createLazyRouteComponent(() => import('@/pages/privacy'), 'PrivacyPolicyPage')
 const SearchPage = createLazyRouteComponent(() => import('@/pages/search'), 'SearchPage')
+const McpCatalogPage = createLazyRouteComponent(() => import('@/pages/mcp'), 'McpCatalogPage')
+const McpDetailPage = createLazyRouteComponent(() => import('@/pages/mcp-detail'), 'McpDetailPage')
 const TermsOfServicePage = createLazyRouteComponent(() => import('@/pages/terms'), 'TermsOfServicePage')
 const NamespacePage = createLazyRouteComponent(() => import('@/pages/namespace'), 'NamespacePage')
 const SkillDetailPage = createLazyRouteComponent(() => import('@/pages/skill-detail'), 'SkillDetailPage')
@@ -226,6 +228,23 @@ const termsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'terms',
   component: TermsOfServicePage,
+})
+
+const mcpCatalogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'mcp',
+  component: McpCatalogPage,
+  validateSearch: (search: Record<string, unknown>): { q: string; label: string; page: number } => ({
+    q: typeof search.q === 'string' ? search.q : '',
+    label: typeof search.label === 'string' ? search.label : '',
+    page: Number(search.page) || 0,
+  }),
+})
+
+const mcpDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/mcp/$name',
+  component: McpDetailPage,
 })
 
 const namespaceRoute = createRoute({
@@ -454,6 +473,8 @@ const routeTree = rootRoute.addChildren([
   privacyRoute,
   searchRoute,
   termsRoute,
+  mcpCatalogRoute,
+  mcpDetailRoute,
   namespaceRoute,
   skillDetailRoute,
   skillVersionCompareRoute,

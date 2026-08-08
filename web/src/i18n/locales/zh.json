@@ -2,13 +2,14 @@
   "nav": {
     "landing": "首页",
     "home": "技能中心",
-    "search": "搜索",
+    "search": "Skills",
     "skillDetail": "技能详情",
     "explore": "探索",
     "dashboard": "控制台",
     "mySkills": "我的技能",
     "publish": "发布",
-    "login": "登录"
+    "login": "登录",
+    "mcp": "MCPs"
   },
   "landing": {
     "hero": {
@@ -916,7 +917,6 @@
     "submitReviewSuccessTitle": "已提交审核",
     "submitReviewSuccessDescription": "版本 {{version}} 已提交审核。",
     "submitReviewErrorTitle": "提交审核失败",
-    "withdrawReviewErrorTitle": "撤销审核失败",
     "deleteVersion": "删除版本",
     "deleteVersionConfirmTitle": "确认删除版本",
     "deleteVersionConfirmDescription": "版本 {{version}} 删除后无法恢复，确定继续吗？",
@@ -1524,5 +1524,95 @@
       "report": "举报通知",
       "reportDesc": "举报提交或处理完成时通知"
     }
+  },
+  "mcp": {
+    "searchPlaceholder": "搜索 MCP，例如 地图 / github / 数据库…",
+    "results": "找到 {{count}} 个 MCP",
+    "hostable": {
+      "yes": "可组织托管",
+      "needsInput": "需填写实例地址",
+      "desktopOnly": "仅桌面端"
+    },
+    "credential": {
+      "shared": "共享 Key",
+      "perMember": "每人授权",
+      "none": "免鉴权"
+    },
+    "transport": {
+      "local": "本地运行"
+    },
+    "reason": {
+      "stdioOnly": "本地运行型，组织无法托管凭据。成员可在桌面端自行安装。",
+      "legacySse": "仅提供旧版 SSE 传输，组织连接暂不支持。",
+      "multiSecret": "需要多个密钥，组织托管暂不支持。",
+      "notHttps": "端点不是 HTTPS，出于安全考虑不可托管。",
+      "noTransport": "未声明任何可用的传输方式。",
+      "urlVariable": "端点地址含实例变量，配置时需先填写。"
+    },
+    "filter": {
+      "labelLabel": "分类:"
+    },
+    "labels": {
+      "dev-tools": "开发工具",
+      "databases": "数据库",
+      "web-services": "网络服务",
+      "knowledge-base": "知识库",
+      "productivity": "效率协作",
+      "finance": "金融支付",
+      "media-creation": "媒体创作",
+      "analytics": "数据分析",
+      "messaging": "消息通讯",
+      "system-tools": "系统工具",
+      "ai-systems": "AI 系统",
+      "security": "安全",
+      "maps-location": "地图位置"
+    },
+    "card": {
+      "noSummary": "该 MCP 未提供描述",
+      "tools": "{{count}} 个工具",
+      "toolsUnknown": "工具数未知"
+    },
+    "empty": {
+      "title": "未找到 MCP",
+      "description": "调整筛选条件或换个关键词试试。",
+      "descriptionFor": "没有找到与 \"{{q}}\" 相关的 MCP。"
+    },
+    "detail": {
+      "loading": "加载中…",
+      "notFound": "目录中不存在该 MCP",
+      "backToCatalog": "返回 MCP 目录",
+      "repository": "源码仓库",
+      "website": "官网",
+      "noticeDesktopOnly": "该 MCP 无法由组织统一托管",
+      "noticeNeedsInput": "配置前需要补填信息",
+      "setupTitle": "配置项",
+      "setupHint": "密钥请在自己的客户端本地填写；组织统一托管时由服务端加密保管，不会下发到成员机器。",
+      "placementHeader": "请求头",
+      "placementQuery": "URL 参数",
+      "placementPath": "URL 路径",
+      "placementEnv": "环境变量",
+      "placementUrlVariable": "地址变量",
+      "secret": "密钥",
+      "required": "必填",
+      "toolsUnknown": "该 MCP 尚未采集到工具清单。远程型可通过握手探针补齐，本地型需人工录入。",
+      "installLoading": "生成配置中…",
+      "installUnavailable": "该 MCP 无法生成此客户端的配置。本地运行型不支持组织连接，请改用其他客户端。",
+      "copyConfig": "复制配置",
+      "variantLabel": "形态:",
+      "variantRemote": "远程",
+      "variantLocal": "本地",
+      "versionsTitle": "版本",
+      "tabTools": "工具清单",
+      "tabInstall": "安装配置",
+      "tabRaw": "server.json",
+      "overviewTitle": "概览",
+      "fieldTransport": "传输",
+      "fieldAuth": "鉴权",
+      "fieldCredentialMode": "凭据模式",
+      "fieldTools": "工具数",
+      "fieldSource": "来源",
+      "clientLabel": "客户端:"
+    },
+    "loadingMore": "正在更新搜索结果..."
   }
 }

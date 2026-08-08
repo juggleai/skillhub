@@ -12,6 +12,7 @@ import (
 	"github.com/juggle/skillhub/server/internal/account"
 	"github.com/juggle/skillhub/server/internal/auth"
 	"github.com/juggle/skillhub/server/internal/governance"
+	"github.com/juggle/skillhub/server/internal/mcp"
 	namespaceService "github.com/juggle/skillhub/server/internal/namespace"
 	"github.com/juggle/skillhub/server/internal/platform/config"
 	"github.com/juggle/skillhub/server/internal/platform/httpserver"
@@ -53,11 +54,12 @@ func main() {
 	nsService := namespaceService.NewService(namespaceService.NewRepository(database.Pool()))
 	skillService := skill.NewService(skill.NewRepository(database.Pool()), localStore)
 	governanceService := governance.NewService(database.Pool(), localStore)
+	mcpService := mcp.NewService(mcp.NewRepository(database.Pool()), mcp.NewRegistryClient(cfg.MCPRegistryBaseURL))
 
 	server := &http.Server{
 		Addr: cfg.HTTPAddr,
 		Handler: httpserver.NewHandler(cfg, logger, httpserver.Services{
-			Auth: authService, Token: tokenService, Account: accountService, Namespace: nsService, Skill: skillService, Governance: governanceService,
+			Auth: authService, Token: tokenService, Account: accountService, Namespace: nsService, Skill: skillService, Governance: governanceService, MCP: mcpService,
 		}, database.Ping),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 		IdleTimeout:       cfg.IdleTimeout,

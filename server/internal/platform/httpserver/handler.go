@@ -11,6 +11,7 @@ import (
 	"github.com/juggle/skillhub/server/internal/account"
 	"github.com/juggle/skillhub/server/internal/auth"
 	"github.com/juggle/skillhub/server/internal/governance"
+	"github.com/juggle/skillhub/server/internal/mcp"
 	namespaceService "github.com/juggle/skillhub/server/internal/namespace"
 	"github.com/juggle/skillhub/server/internal/platform/config"
 	"github.com/juggle/skillhub/server/internal/skill"
@@ -56,6 +57,7 @@ type Services struct {
 	Namespace  *namespaceService.Service
 	Skill      *skill.Service
 	Governance *governance.Service
+	MCP        *mcp.Service
 }
 
 // NewHandler 创建包含基础兼容端点与通用中间件的 HTTP Handler。
@@ -83,6 +85,7 @@ func NewHandler(cfg config.Config, logger *slog.Logger, services Services, check
 	registerNamespaceRoutes(router, services.Auth, services.Namespace)
 	registerSkillRoutes(router, services.Auth, services.Skill)
 	registerGovernanceRoutes(router, services.Auth, services.Governance, services.Skill)
+	registerMCPRoutes(router, services.Auth, services.MCP)
 	registerCLIRoutes(router, services.Auth, services.Skill)
 	router.Get("/api/v1/skills/{skillID}/versions/{versionID}/security-audit", securityAuditsHandler)
 

@@ -24,7 +24,9 @@ export function getAppMainContentLayout(pathname: string): AppMainContentLayout 
     }
   }
 
-  if (pathname === '/search') {
+  // MCP 目录与技能搜索是同一类「检索 + 卡片网格」页面，共用居中定宽容器，
+  // 否则两个页面在同一站点里会呈现出不同的内容宽度。
+  if (pathname === '/search' || pathname === '/mcp') {
     return {
       mainClassName: CENTERED_MAIN_CLASS_NAME,
       contentClassName: CENTERED_SEARCH_CONTENT_CLASS_NAME,

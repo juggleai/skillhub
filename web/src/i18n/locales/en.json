@@ -2,13 +2,14 @@
   "nav": {
     "landing": "Home",
     "home": "Skill Center",
-    "search": "Search",
+    "search": "Skills",
     "skillDetail": "Skill Detail",
     "explore": "Explore Skills",
     "dashboard": "Dashboard",
     "mySkills": "My Skills",
     "publish": "Publish",
-    "login": "Login"
+    "login": "Login",
+    "mcp": "MCPs"
   },
   "landing": {
     "hero": {
@@ -1523,5 +1524,95 @@
       "report": "Report Notifications",
       "reportDesc": "Notify on report submission or resolution"
     }
+  },
+  "mcp": {
+    "searchPlaceholder": "Search MCP servers, e.g. maps / github / database…",
+    "results": "Found {{count}} MCP servers",
+    "hostable": {
+      "yes": "Org hostable",
+      "needsInput": "Needs instance URL",
+      "desktopOnly": "Desktop only"
+    },
+    "credential": {
+      "shared": "Shared key",
+      "perMember": "Per-member auth",
+      "none": "No auth"
+    },
+    "transport": {
+      "local": "Local process"
+    },
+    "reason": {
+      "stdioOnly": "Runs locally, so an organization cannot host its credentials. Members can install it on the desktop app.",
+      "legacySse": "Only offers the legacy SSE transport, which org connections do not support yet.",
+      "multiSecret": "Requires multiple secrets, which org hosting does not support yet.",
+      "notHttps": "The endpoint is not HTTPS, so it cannot be hosted.",
+      "noTransport": "No usable transport is declared.",
+      "urlVariable": "The endpoint contains an instance variable that must be filled in first."
+    },
+    "filter": {
+      "labelLabel": "Category:"
+    },
+    "labels": {
+      "dev-tools": "Dev Tools",
+      "databases": "Databases",
+      "web-services": "Web Services",
+      "knowledge-base": "Knowledge Base",
+      "productivity": "Productivity",
+      "finance": "Finance",
+      "media-creation": "Media Creation",
+      "analytics": "Analytics",
+      "messaging": "Messaging",
+      "system-tools": "System Tools",
+      "ai-systems": "AI Systems",
+      "security": "Security",
+      "maps-location": "Maps & Location"
+    },
+    "card": {
+      "noSummary": "No description provided",
+      "tools": "{{count}} tools",
+      "toolsUnknown": "Tool count unknown"
+    },
+    "empty": {
+      "title": "No MCP servers found",
+      "description": "Try adjusting the filters or a different keyword.",
+      "descriptionFor": "No MCP servers matched \"{{q}}\"."
+    },
+    "detail": {
+      "loading": "Loading…",
+      "notFound": "This MCP server is not in the catalog",
+      "backToCatalog": "Back to catalog",
+      "repository": "Repository",
+      "website": "Website",
+      "noticeDesktopOnly": "This MCP cannot be hosted by an organization",
+      "noticeNeedsInput": "Some details are required before configuring",
+      "setupTitle": "Configuration",
+      "setupHint": "Fill secrets in your own client. Under org hosting the server keeps them encrypted and never sends them to member machines.",
+      "placementHeader": "Header",
+      "placementQuery": "URL param",
+      "placementPath": "URL path",
+      "placementEnv": "Env var",
+      "placementUrlVariable": "URL variable",
+      "secret": "Secret",
+      "required": "Required",
+      "toolsUnknown": "No tool list has been collected yet. Remote servers can be probed; local ones need manual entry.",
+      "installLoading": "Generating config…",
+      "installUnavailable": "No config can be generated for this client. Local servers do not support org connections.",
+      "copyConfig": "Copy config",
+      "variantLabel": "Variant:",
+      "variantRemote": "Remote",
+      "variantLocal": "Local",
+      "versionsTitle": "Versions",
+      "tabTools": "Tools",
+      "tabInstall": "Install",
+      "tabRaw": "server.json",
+      "overviewTitle": "Overview",
+      "fieldTransport": "Transport",
+      "fieldAuth": "Auth",
+      "fieldCredentialMode": "Credential mode",
+      "fieldTools": "Tools",
+      "fieldSource": "Source",
+      "clientLabel": "Client:"
+    },
+    "loadingMore": "Updating results..."
   }
 }

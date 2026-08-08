@@ -53,3 +53,16 @@ describe('resolveAppMainContentPathname', () => {
     expect(resolveAppMainContentPathname('/search')).toBe('/search')
   })
 })
+
+describe('MCP catalog shares the search page container', () => {
+  it('centers /mcp with the same max width as /search', () => {
+    const search = getAppMainContentLayout('/search')
+    const catalog = getAppMainContentLayout('/mcp')
+    expect(catalog).toEqual(search)
+  })
+
+  it('leaves MCP detail on the default full-width shell', () => {
+    const detail = getAppMainContentLayout('/mcp/com.amap%2Famap-maps')
+    expect(detail.contentClassName).toBe('')
+  })
+})

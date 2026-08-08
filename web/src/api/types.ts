@@ -519,3 +519,96 @@ export interface NotificationPreferenceItem {
 export interface NotificationUnreadCount {
   count: number
 }
+
+// MCP catalog types
+export type McpHostable = 'yes' | 'needs_input' | 'desktop_only'
+export type McpTransport = 'streamable-http' | 'sse' | 'stdio'
+export type McpCredentialPlacement = 'header' | 'query' | 'path' | 'env' | 'none'
+export type McpCredentialMode = 'shared' | 'per_member'
+export type McpCurationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'DELISTED'
+export type McpInstallClient = 'claude-code' | 'opencode' | 'mcphub' | 'jugglework-connection'
+
+export interface McpServerSummary {
+  name: string
+  serverName: string
+  title: string
+  summary: string
+  labels: string[]
+  transport: McpTransport
+  credentialPlacement: McpCredentialPlacement
+  credentialModeHint: McpCredentialMode
+  authHint: string
+  secretCount: number
+  requiresSecret: boolean
+  toolCount: number
+  hostable: McpHostable
+  hostableReason: string
+  latestVersion: string
+  curation: McpCurationStatus
+  repositoryUrl: string
+  websiteUrl: string
+  updatedAt: string
+  source: string
+}
+
+export interface McpUrlVariable {
+  name: string
+  description: string
+  isRequired: boolean
+  default: string
+}
+
+export interface McpSetupInput {
+  name: string
+  in: McpCredentialPlacement
+  description: string
+  isSecret: boolean
+  isRequired: boolean
+  default: string
+  placeholder: string
+}
+
+export interface McpTool {
+  name: string
+  description: string
+  probeSource: 'PROBE' | 'MANUAL' | 'IMPORT'
+  probedAt: string
+}
+
+export interface McpVersionRef {
+  version: string
+  publishedAt: string
+  isLatest: boolean
+}
+
+export interface McpServerDetail extends McpServerSummary {
+  description: string
+  urlVariables: McpUrlVariable[]
+  setupInputs: McpSetupInput[]
+  tools: McpTool[]
+  versions: McpVersionRef[]
+  serverJson: unknown
+}
+
+export interface McpLabelCount {
+  slug: string
+  count: number
+}
+
+export interface McpInstallConfig {
+  client: McpInstallClient
+  variant: 'remote' | 'local'
+  serverName: string
+  config: Record<string, unknown>
+  setupInputs: McpSetupInput[]
+  notes: string[]
+}
+
+export interface McpSearchParams {
+  q?: string
+  label?: string
+  hostable?: McpHostable | ''
+  transport?: McpTransport | ''
+  page?: number
+  size?: number
+}

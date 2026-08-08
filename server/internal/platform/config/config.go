@@ -31,6 +31,8 @@ type Config struct {
 	CORSAllowedOrigins []string
 	SecureCookies      bool
 	ProfileFieldPolicy ProfileFieldPolicy
+	// MCPRegistryBaseURL 为上游 MCP Registry 基址，留空时使用官方地址。
+	MCPRegistryBaseURL string
 }
 
 // ProfileFieldPolicy 描述用户资料各字段的编辑与审核策略。
@@ -57,6 +59,7 @@ func Load() (Config, error) {
 		DatabaseURL:        strings.TrimSpace(os.Getenv("SKILLHUB_DATABASE_URL")),
 		StoragePath:        envOrDefault("SKILLHUB_STORAGE_PATH", "./data/objects"),
 		CORSAllowedOrigins: splitCSV(os.Getenv("SKILLHUB_CORS_ALLOWED_ORIGINS")),
+		MCPRegistryBaseURL: strings.TrimSpace(os.Getenv("SKILLHUB_MCP_REGISTRY_BASE_URL")),
 	}
 
 	var err error

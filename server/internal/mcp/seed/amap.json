@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.amap/amap-maps",
+  "title": "高德地图",
+  "description": "高德地图 MCP Server，提供地理编码、逆地理编码、POI 搜索、路径规划、距离测量、天气查询与 IP 定位等位置服务能力。",
+  "version": "0.0.8",
+  "websiteUrl": "https://lbs.amap.com/api/mcp-server",
+  "repository": {
+    "url": "https://github.com/modelcontextprotocol/servers",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.amap.com/mcp?key={amap_key}",
+      "variables": {
+        "amap_key": {
+          "description": "高德开放平台申请的 Key，需在控制台开通 MCP Server 服务",
+          "isRequired": true,
+          "isSecret": true
+        }
+      }
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@amap/amap-maps-mcp-server",
+      "version": "0.0.8",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "AMAP_MAPS_API_KEY",
+          "description": "高德开放平台申请的 Key",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

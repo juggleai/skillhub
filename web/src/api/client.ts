@@ -44,6 +44,12 @@ import type {
   LabelDefinition,
   LabelItem,
   BatchMemberResponse,
+  McpServerSummary,
+  McpServerDetail,
+  McpLabelCount,
+  McpInstallConfig,
+  McpInstallClient,
+  McpSearchParams,
 } from './types'
 import { ApiError } from '@/shared/lib/api-error'
 import i18n from '@/i18n/config'
@@ -1358,5 +1364,60 @@ export const notificationApi = {
       }),
       body: JSON.stringify({ preferences }),
     })
+  },
+}
+
+/**
+ * MCP 目录 API。
+ *
+ * 目录是只读的公开数据，无需登录即可浏览；策展与同步走 /api/v1/admin/mcp/*，需管理员角色。
+ */
+export const mcpApi = {
+  /**
+   * 检索 MCP 目录。
+   * @param params 关键词、分类、可托管性、传输形态与分页参数
+   * @returns 分页后的目录条目
+   */
+  async search(params: McpSearchParams = {}): Promise<PagedResponse<McpServerSummary>> {
+    const query = new URLSearchParams()
+    if (params.q) query.set('q', params.q)
+    if (params.label) query.set('label', params.label)
+    if (params.hostable) query.set('hostable', params.hostable)
+    if (params.transport) query.set('transport', params.transport)
+    query.set('page', String(params.page ?? 0))
+    query.set('size', String(params.size ?? 12))
+    return fetchJson<PagedResponse<McpServerSummary>>(`${WEB_API_PREFIX}/mcp/servers?${query.toString()}`)
+  },
+
+  /**
+   * 获取目录中实际出现过的分类及条目数。
+   * @returns 分类统计列表
+   */
+  async listLabels(): Promise<McpLabelCount[]> {
+    return fetchJson<McpLabelCount[]>(`${WEB_API_PREFIX}/mcp/labels`)
+  },
+
+  /**
+   * 获取单个 MCP 的目录详情。
+   * @param name registry 完整名称，如 com.amap/amap-maps
+   * @returns 含工具清单、配置输入与 server.json 原文的详情
+   */
+  async detail(name: string): Promise<McpServerDetail> {
+    return fetchJson<McpServerDetail>(`${WEB_API_PREFIX}/mcp/servers/${encodeURIComponent(name)}`)
+  },
+
+  /**
+   * 编译指定客户端的安装配置。
+   * @param name registry 完整名称
+   * @param client 目标客户端
+   * @param variant remote 或 local，留空由服务端按可用传输自动选择
+   * @returns 可直接写入客户端配置文件的产物
+   */
+  async installConfig(name: string, client: McpInstallClient, variant?: 'remote' | 'local'): Promise<McpInstallConfig> {
+    const query = new URLSearchParams({ client })
+    if (variant) query.set('variant', variant)
+    return fetchJson<McpInstallConfig>(
+      `${WEB_API_PREFIX}/mcp/servers/${encodeURIComponent(name)}/install-config?${query.toString()}`,
+    )
   },
 }
